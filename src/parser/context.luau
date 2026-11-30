@@ -1,4 +1,6 @@
-export type Context = {
+const common = require("./common")
+
+export type MrowContext = {
     source: string,
     source_length: number,
     source_byte_length: number,
@@ -11,26 +13,14 @@ export type Context = {
 
 const context = {}
 
-const function codepoint_size(codepoint: number): number
-    if codepoint < 0x80 then
-        return 1
-    elseif codepoint < 0x800 then
-        return 2
-    elseif codepoint < 0x10000 then
-        return 3
-    else
-        return 4
-    end
-end
-
-function context.create(source: string): Context?
+function context.create(source: string): MrowContext?
     const source_length = utf8.len(source)
 
     if not source_length then
         return
     end
 
-    const ctx: Context = {
+    const ctx: MrowContext = {
         source = source,
         source_length = source_length,
         source_byte_length = #source,
@@ -46,7 +36,7 @@ function context.create(source: string): Context?
     return ctx
 end
 
-function context.unsafe_iter_seek(ctx: Context, byte_offset: number)
+function context.unsafe_iter_seek(ctx: MrowContext, byte_offset: number)
     ctx.curr_byte_offset = byte_offset
 
     if byte_offset > ctx.source_byte_length then
@@ -62,10 +52,10 @@ function context.unsafe_iter_seek(ctx: Context, byte_offset: number)
     end
 
     ctx.curr_codepoint = codepoint
-    ctx.curr_codepoint_size = codepoint_size(codepoint)
+    ctx.curr_codepoint_size = common.utf8_codepoint_size(codepoint)
 end
 
-function context.iter_next(ctx: Context): (number?, number?)
+function context.iter_next(ctx: MrowContext): (number?, number?)
     context.unsafe_iter_seek(ctx, ctx.curr_byte_offset + ctx.curr_codepoint_size)
 
     if not ctx.curr_codepoint then
@@ -75,11 +65,11 @@ function context.iter_next(ctx: Context): (number?, number?)
     return ctx.curr_byte_offset, ctx.curr_codepoint
 end
 
-function context.unsafe_token(ctx: Context): string
+function context.unsafe_token(ctx: MrowContext): string
     return string.sub(ctx.source, ctx.curr_byte_offset, ctx.curr_byte_offset + ctx.curr_codepoint_size - 1)
 end
 
-function context.peek(ctx: Context): string?
+function context.peek(ctx: MrowContext): string?
     if not ctx.curr_codepoint then
         return
     end
@@ -87,7 +77,7 @@ function context.peek(ctx: Context): string?
     return context.unsafe_token(ctx)
 end
 
-function context.next(ctx: Context): string?
+function context.next(ctx: MrowContext): string?
     const token = context.peek(ctx)
 
     if not token then
@@ -99,11 +89,11 @@ function context.next(ctx: Context): string?
     return token
 end
 
-function context.store(ctx: Context): number
+function context.store(ctx: MrowContext): number
     return ctx.curr_byte_offset
 end
 
-function context.load(ctx: Context, byte_offset: number)
+function context.load(ctx: MrowContext, byte_offset: number)
     context.unsafe_iter_seek(ctx, byte_offset)
 end
 
