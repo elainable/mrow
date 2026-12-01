@@ -18,9 +18,6 @@ export type MrowVM = {
 
     pc: MrowVMPC,
 
-    frame_registry: {
-        [MrowVMFrame]: any
-    },
     frame_cache: {
         [MrowVMFrame]: MrowVMCode
     },
@@ -33,6 +30,7 @@ export type MrowVM = {
     stack_try_fail: { [number]: MrowVMPC },
     stack_try_frame_top: { [number]: number },
     stack_try_offset: { [number]: number },
+    stack_try_value_top: { [number]: number },
     stack_try_top: number,
 }
 
@@ -44,7 +42,6 @@ function vm.create(code: MrowVMCode, context: context.MrowContext): MrowVM
         context = context,
         pc = 1,
 
-        frame_registry = {},
         frame_cache = {},
 
         stack_frame = {},
@@ -55,6 +52,7 @@ function vm.create(code: MrowVMCode, context: context.MrowContext): MrowVM
         stack_try_fail = {},
         stack_try_frame_top = {},
         stack_try_offset = {},
+        stack_try_value_top = {},
         stack_try_top = 0,
     }
 end
@@ -64,6 +62,7 @@ function vm.unsafe_try_pop(self: MrowVM)
     self.stack_try_fail[self.stack_try_top] = nil
     self.stack_try_frame_top[self.stack_try_top] = nil
     self.stack_try_offset[self.stack_try_top] = nil
+    self.stack_try_value_top[self.stack_try_top] = nil
     self.stack_try_top -= 1
 end
 
@@ -77,7 +76,11 @@ function vm.backtrack(self: MrowVM): boolean
     end
 
     self.pc = self.stack_try_fail[self.stack_try_top]
-    context.load(self.context, self.stack_try_offset[self.stack_try_top])
+    context.load(
+        self.context,
+        self.stack_try_offset[self.stack_try_top],
+        self.stack_try_value_top[self.stack_try_top]
+    )
 
     vm.unsafe_try_pop(self)
 
@@ -120,7 +123,8 @@ function vm.exec(self: MrowVM): boolean
             self.stack_try_success[self.stack_try_top] = code.success
             self.stack_try_fail[self.stack_try_top] = code.fail
             self.stack_try_frame_top[self.stack_try_top] = self.stack_frame_top
-            self.stack_try_offset[self.stack_try_top] = context.store(self.context)
+            self.stack_try_offset[self.stack_try_top], self.stack_try_value_top[self.stack_try_top] =
+                context.store(self.context)
 
             self.pc += 1
         elseif code.kind == "success" then

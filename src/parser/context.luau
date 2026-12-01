@@ -5,6 +5,9 @@ export type MrowContext = {
     source_iter: (string, number) -> (number?, number?),
 
     curr_byte_offset: number,
+
+    stack_value: { [number]: any },
+    stack_value_top: number,
 }
 
 const context = {}
@@ -23,6 +26,9 @@ function context.create(source: string): MrowContext?
         source_iter = utf8.codes(source),
 
         curr_byte_offset = 1,
+
+        stack_value = {},
+        stack_value_top = 0,
     }
 end
 
@@ -99,12 +105,36 @@ function context.next(ctx: MrowContext): string?
     return string.sub(source, byte_offset, next_byte_offset - 1)
 end
 
-function context.store(ctx: MrowContext): number
-    return ctx.curr_byte_offset
+function context.push(ctx: MrowContext, value: any)
+    ctx.stack_value_top += 1
+    ctx.stack_value[ctx.stack_value_top] = value
 end
 
-function context.load(ctx: MrowContext, byte_offset: number)
+function context.pop<T>(ctx: MrowContext): T
+    const value = ctx.stack_value[ctx.stack_value_top]
+
+    ctx.stack_value[ctx.stack_value_top] = nil
+    ctx.stack_value_top -= 1
+
+    return value
+end
+
+function context.top<T>(ctx: MrowContext): T
+    return ctx.stack_value[ctx.stack_value_top]
+end
+
+function context.store(ctx: MrowContext): (number, number)
+    return ctx.curr_byte_offset, ctx.stack_value_top
+end
+
+function context.load(ctx: MrowContext, byte_offset: number, value_top: number)
     ctx.curr_byte_offset = byte_offset
+
+    for index = ctx.stack_value_top, value_top + 1, -1 do
+        ctx.stack_value[index] = nil
+    end
+
+    ctx.stack_value_top = value_top
 end
 
 return context
