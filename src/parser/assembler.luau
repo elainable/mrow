@@ -16,20 +16,9 @@ function assembler.create(): MrowAssembly
 end
 
 function assembler.frame(build: (MrowAssembly) -> ()): vm.MrowVMFrame
-    local code: vm.MrowVMCode?
-
-    return function()
-        if not code then
-            const self = assembler.create()
-
-            build(self)
-            code = self.code
-
-            return self.code
-        else
-            return code
-        end
-    end
+    const self = assembler.create()
+    build(self)
+    return self.code
 end
 
 function assembler.emit(self: MrowAssembly, inst: vm.MrowVMInst)
