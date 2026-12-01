@@ -57,88 +57,98 @@ function vm.create(code: MrowVMCode, context: context.MrowContext): MrowVM
     }
 end
 
-function vm.unsafe_try_pop(self: MrowVM)
-    self.stack_try_success[self.stack_try_top] = nil
-    self.stack_try_fail[self.stack_try_top] = nil
-    self.stack_try_frame_top[self.stack_try_top] = nil
-    self.stack_try_offset[self.stack_try_top] = nil
-    self.stack_try_value_top[self.stack_try_top] = nil
-    self.stack_try_top -= 1
-end
-
-function vm.backtrack(self: MrowVM): boolean
-    if self.stack_try_top == 0 then
-        return false
-    end
-
-    if self.stack_try_frame_top[self.stack_try_top] ~= self.stack_frame_top then
-        return false
-    end
-
-    self.pc = self.stack_try_fail[self.stack_try_top]
-    context.load(
-        self.context,
-        self.stack_try_offset[self.stack_try_top],
-        self.stack_try_value_top[self.stack_try_top]
-    )
-
-    vm.unsafe_try_pop(self)
-
-    return true
-end
-
 function vm.exec(self: MrowVM): boolean
-    while self.pc <= #self.code do
-        const code = self.code[self.pc]
+    const ctx = self.context
+    const frame_cache = self.frame_cache
 
-        if code.kind == "ctx" then
-            if code.callee(self.context) then
-                self.pc += 1
-            elseif not vm.backtrack(self) then
-                return false
+    const stack_frame = self.stack_frame
+    const stack_frame_code = self.stack_frame_code
+    local stack_frame_top = self.stack_frame_top
+
+    const stack_try_success = self.stack_try_success
+    const stack_try_fail = self.stack_try_fail
+    const stack_try_frame_top = self.stack_try_frame_top
+    const stack_try_offset = self.stack_try_offset
+    const stack_try_value_top = self.stack_try_value_top
+    local stack_try_top = self.stack_try_top
+
+    local code = self.code
+    local pc = self.pc
+
+    while pc <= #code do
+        const inst = code[pc]
+        local failed = false
+
+        if inst.kind == "ctx" then
+            if inst.callee(ctx) then
+                pc += 1
+            else
+                failed = true
             end
-        elseif code.kind == "call" then
-            if not self.frame_cache[code.callee] then
-                self.frame_cache[code.callee] = code.callee(self)
+        elseif inst.kind == "call" then
+            if not frame_cache[inst.callee] then
+                frame_cache[inst.callee] = inst.callee(self)
             end
 
-            self.stack_frame_top += 1
-            self.stack_frame[self.stack_frame_top] = self.pc
-            self.stack_frame_code[self.stack_frame_top] = self.code
+            stack_frame_top += 1
+            stack_frame[stack_frame_top] = pc
+            stack_frame_code[stack_frame_top] = code
 
-            self.pc = 1
-            self.code = self.frame_cache[code.callee]
-        elseif code.kind == "ret" then
-            if self.stack_frame_top == 0 then
+            pc = 1
+            code = frame_cache[inst.callee]
+        elseif inst.kind == "ret" then
+            if stack_frame_top == 0 then
                 return true
             end
 
-            self.pc = self.stack_frame[self.stack_frame_top] + 1
-            self.code = self.stack_frame_code[self.stack_frame_top]
-            self.stack_frame[self.stack_frame_top] = nil
-            self.stack_frame_code[self.stack_frame_top] = nil
-            self.stack_frame_top -= 1
-        elseif code.kind == "try" then
-            self.stack_try_top += 1
-            self.stack_try_success[self.stack_try_top] = code.success
-            self.stack_try_fail[self.stack_try_top] = code.fail
-            self.stack_try_frame_top[self.stack_try_top] = self.stack_frame_top
-            self.stack_try_offset[self.stack_try_top], self.stack_try_value_top[self.stack_try_top] =
-                context.store(self.context)
+            pc = stack_frame[stack_frame_top] + 1
+            code = stack_frame_code[stack_frame_top]
+            stack_frame[stack_frame_top] = nil
+            stack_frame_code[stack_frame_top] = nil
+            stack_frame_top -= 1
+        elseif inst.kind == "try" then
+            stack_try_top += 1
+            stack_try_success[stack_try_top] = inst.success
+            stack_try_fail[stack_try_top] = inst.fail
+            stack_try_frame_top[stack_try_top] = stack_frame_top
+            stack_try_offset[stack_try_top], stack_try_value_top[stack_try_top] = context.store(ctx)
 
-            self.pc += 1
-        elseif code.kind == "success" then
-            if self.stack_try_top == 0 then
+            pc += 1
+        elseif inst.kind == "success" then
+            if stack_try_top == 0 then
                 error("mrow vm: success without try")
             end
 
-            self.pc = self.stack_try_success[self.stack_try_top]
+            pc = stack_try_success[stack_try_top]
 
-            vm.unsafe_try_pop(self)
-        elseif code.kind == "fail" then
-            if not vm.backtrack(self) then
+            stack_try_success[stack_try_top] = nil
+            stack_try_fail[stack_try_top] = nil
+            stack_try_frame_top[stack_try_top] = nil
+            stack_try_offset[stack_try_top] = nil
+            stack_try_value_top[stack_try_top] = nil
+            stack_try_top -= 1
+        elseif inst.kind == "fail" then
+            failed = true
+        end
+
+        if failed then
+            if stack_try_top == 0 then
                 return false
             end
+
+            if stack_try_frame_top[stack_try_top] ~= stack_frame_top then
+                return false
+            end
+
+            pc = stack_try_fail[stack_try_top]
+            context.load(ctx, stack_try_offset[stack_try_top], stack_try_value_top[stack_try_top])
+
+            stack_try_success[stack_try_top] = nil
+            stack_try_fail[stack_try_top] = nil
+            stack_try_frame_top[stack_try_top] = nil
+            stack_try_offset[stack_try_top] = nil
+            stack_try_value_top[stack_try_top] = nil
+            stack_try_top -= 1
         end
     end
 

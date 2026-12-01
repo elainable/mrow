@@ -61,6 +61,14 @@ function context.iter_next(ctx: MrowContext): (number?, number?)
     return next_byte_offset, codepoint
 end
 
+function context.byte(ctx: MrowContext): number?
+    return string.byte(ctx.source, ctx.curr_byte_offset)
+end
+
+function context.unsafe_next(ctx: MrowContext, byte_size: number)
+    ctx.curr_byte_offset += byte_size
+end
+
 function context.peek(ctx: MrowContext): string?
     const source = ctx.source
     const byte_offset = ctx.curr_byte_offset
