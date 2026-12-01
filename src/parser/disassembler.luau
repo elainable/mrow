@@ -30,7 +30,11 @@ return function(root: vm.MrowVMFrame, style: MrowDisassemblerStyle?): string
 
         const func_code = {}
 
-        table.insert(func_code, style_label("[" .. label .. "]"))
+        if label == 0 then
+            table.insert(func_code, style_label("[0 (root)]"))
+        else
+            table.insert(func_code, style_label("[" .. label .. "]"))
+        end
 
         for i = 1, #frame do
             const inst = frame[i]
