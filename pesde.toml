@@ -1,5 +1,5 @@
 name = "elainable/mrow"
-version = "0.1.1"
+version = "0.1.2"
 description = "A parser combinator library for Luau"
 authors = [ "yaeju1205" ]
 repository = "https://github.com/elainable/mrow"
