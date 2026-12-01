@@ -8,6 +8,10 @@ export type MrowContext = {
 
     stack_value: { [number]: any },
     stack_value_top: number,
+
+    error_offset: number,
+    error_expected: { string },
+    error_expected_top: number,
 }
 
 const context = {}
@@ -29,6 +33,10 @@ function context.create(source: string): MrowContext?
 
         stack_value = {},
         stack_value_top = 0,
+
+        error_offset = 0,
+        error_expected = {},
+        error_expected_top = 0,
     }
 end
 
@@ -119,30 +127,29 @@ function context.push(ctx: MrowContext, value: any)
 end
 
 function context.pop<T>(ctx: MrowContext): T
-    const value = ctx.stack_value[ctx.stack_value_top]
+const value = ctx.stack_value[ctx.stack_value_top]
 
-    ctx.stack_value[ctx.stack_value_top] = nil
-    ctx.stack_value_top -= 1
+ctx.stack_value[ctx.stack_value_top] = nil
+ctx.stack_value_top -= 1
 
-    return value
+return value
 end
 
 function context.top<T>(ctx: MrowContext): T
-    return ctx.stack_value[ctx.stack_value_top]
+return ctx.stack_value[ctx.stack_value_top]
 end
 
-function context.store(ctx: MrowContext): (number, number)
-    return ctx.curr_byte_offset, ctx.stack_value_top
-end
+function context.expected(ctx: MrowContext, label: string)
+    const offset = ctx.curr_byte_offset
 
-function context.load(ctx: MrowContext, byte_offset: number, value_top: number)
-    ctx.curr_byte_offset = byte_offset
-
-    for index = ctx.stack_value_top, value_top + 1, -1 do
-        ctx.stack_value[index] = nil
+    if offset > ctx.error_offset then
+        ctx.error_offset = offset
+        ctx.error_expected_top = 1
+        ctx.error_expected[1] = label
+    elseif offset == ctx.error_offset then
+        ctx.error_expected_top += 1
+        ctx.error_expected[ctx.error_expected_top] = label
     end
-
-    ctx.stack_value_top = value_top
 end
 
 return context
