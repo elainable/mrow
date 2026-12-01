@@ -1,10 +1,9 @@
 const context = require("./context")
 
-export type MrowVMFrameDecide = (context.MrowContext) -> ()
-export type MrowVMFrameBuild = () -> MrowVMCode
+export type MrowVMFrameDecide = (MrowVM) -> boolean
 export type MrowVMFrame = {
+    build: MrowVMCode,
     decide: MrowVMFrameDecide,
-    build: MrowVMFrameBuild,
 }
 
 export type MrowVMInstCall = { kind: "call", callee: MrowVMFrame }
@@ -22,10 +21,11 @@ export type MrowVM = {
 
     pc: MrowVMPC,
 
-    registers: { any },
-
+    frame_registry: {
+        [MrowVMFrame]: any
+    },
     frame_cache: {
-        [MrowVMFrameBuild]: MrowVMCode
+        [MrowVMFrame]: MrowVMCode
     },
 
     stack_frame: { [number]: MrowVMPC },
@@ -45,8 +45,7 @@ function vm.create(code: MrowVMCode, context: context.MrowContext): MrowVM
         context = context,
         pc = 1,
 
-        registers = {},
-
+        frame_registry = {},
         frame_cache = {},
 
         stack_frame = {},
@@ -68,10 +67,23 @@ function vm.exec(self: MrowVM): boolean
             self.stack_frame[self.stack_frame_top] = self.pc
             self.stack_frame_code[self.stack_try_top] = self.code
 
-            code.callee.decide(self.context)
+            const decide_success = code.callee.decide(self)
 
-            if not self.frame_cache[code.callee.build] then
-                self.frame_cache[code.callee.build] = code.callee.build()
+            if not self.frame_cache[code.callee] then
+                self.frame_cache[code.callee] = code.callee.build
+            end
+
+            if not decide_success then
+                if self.stack_try_top == 0 then
+                    return false
+                end
+
+                self.pc = self.stack_try_fail[self.stack_try_top]
+                self.stack_try_success[self.stack_try_top] = nil
+                self.stack_try_fail[self.stack_try_top] = nil
+                self.stack_try_top -= 1
+
+                continue
             end
 
             self.pc = 0
