@@ -127,12 +127,12 @@ function context.push(ctx: MrowContext, value: any)
 end
 
 function context.pop<T>(ctx: MrowContext): T
-const value = ctx.stack_value[ctx.stack_value_top]
+    const value = ctx.stack_value[ctx.stack_value_top]
 
-ctx.stack_value[ctx.stack_value_top] = nil
-ctx.stack_value_top -= 1
+    ctx.stack_value[ctx.stack_value_top] = nil
+    ctx.stack_value_top -= 1
 
-return value
+    return value
 end
 
 function context.top<T>(ctx: MrowContext): T
