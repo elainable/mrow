@@ -9,8 +9,10 @@ end)
 
 mrow.create(frame)("(1)")
 
-const defined_funcs: { [string]: string } = {}
-const defined_order: { string } = {}
+const defined_funcs: { [number]: string } = {}
+const defined_order: { number } = {}
+const labels: { [mrow.MrowVMFrame]: number } = {}
+local label_next = 0
 
 const function format_inst(inst: mrow.MrowVMInst): string
     const result: { any } = { inst.kind }
@@ -25,20 +27,26 @@ const function format_inst(inst: mrow.MrowVMInst): string
 
             table.insert(result, chalk.green(`{source}:{line} {name}`))
         elseif k == "callee" then
-            const ptr = tostring(v):sub(8)
+            const label: number = labels[v]
 
-            table.insert(result, ptr)
+            if label then
+                table.insert(result, label)
 
-            if defined_funcs[ptr] then
                 continue
             end
 
-            defined_funcs[ptr] = ""
-            table.insert(defined_order, ptr)
+            const label = label_next
+            label_next += 1
+            labels[v] = label
+
+            table.insert(result, label)
+
+            defined_funcs[label] = ""
+            table.insert(defined_order, label)
 
             const func_code = {}
 
-            table.insert(func_code, chalk.yellow("[" .. ptr .. "]"))
+            table.insert(func_code, chalk.yellow("[" .. label .. "]"))
 
             local frame = v :: mrow.MrowVMFrame
 
@@ -48,7 +56,7 @@ const function format_inst(inst: mrow.MrowVMInst): string
                 table.insert(func_code, "\n " .. i .. "\t" .. format_inst(inst))
             end
 
-            defined_funcs[ptr] = table.concat(func_code, "")
+            defined_funcs[label] = table.concat(func_code, "")
         else
             table.insert(result, k .. "=" .. tostring(v))
         end
