@@ -11,6 +11,7 @@ export type MrowContext = {
 
     error_offset: number,
     error_expected: { string },
+    error_expected_length: { number },
     error_expected_top: number,
 }
 
@@ -36,6 +37,7 @@ function context.create(source: string): MrowContext?
 
         error_offset = 0,
         error_expected = {},
+        error_expected_length = {},
         error_expected_top = 0,
     }
 end
@@ -136,19 +138,23 @@ function context.pop<T>(ctx: MrowContext): T
 end
 
 function context.top<T>(ctx: MrowContext): T
-return ctx.stack_value[ctx.stack_value_top]
+    return ctx.stack_value[ctx.stack_value_top]
 end
 
-function context.expected(ctx: MrowContext, label: string)
+function context.expected(ctx: MrowContext, label: string, length: number?)
     const offset = ctx.curr_byte_offset
 
     if offset > ctx.error_offset then
         ctx.error_offset = offset
         ctx.error_expected_top = 1
         ctx.error_expected[1] = label
+        ctx.error_expected_length[1] = length or 1
     elseif offset == ctx.error_offset then
-        ctx.error_expected_top += 1
-        ctx.error_expected[ctx.error_expected_top] = label
+        const top = ctx.error_expected_top + 1
+
+        ctx.error_expected_top = top
+        ctx.error_expected[top] = label
+        ctx.error_expected_length[top] = length or 1
     end
 end
 
