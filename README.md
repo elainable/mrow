@@ -42,3 +42,6 @@ See [tests](tests) for examples.
 
 Every parser is a frame built with `mrow.assembler` and `mrow.context`, and you can write
 your own. See [src/parser/README.md](src/parser/README.md).
+
+`mrow.disassembler(frame)` returns the instructions of a frame as text.
+
