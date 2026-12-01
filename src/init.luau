@@ -4,11 +4,13 @@ const context = require("@self/parser/context")
 const vm = require("@self/parser/vm")
 const assembler = require("@self/parser/assembler")
 const create = require("@self/parser/create")
+const disassembler = require("@self/parser/disassembler")
 
 mrow.context = context
 mrow.vm = vm
 mrow.assembler = assembler
 mrow.create = create
+mrow.disassembler = disassembler
 
 mrow.string = require("@self/prelude/string")
 mrow.satisfy = require("@self/prelude/satisfy")
