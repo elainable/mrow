@@ -1,6 +1,6 @@
 const context = require("./context")
 
-export type MrowVMInstCtx = { kind: "ctx", callee: (context.MrowContext) -> boolean }
+export type MrowVMInstCtx = { kind: "ctx", callback: (context.MrowContext) -> boolean }
 export type MrowVMInstCall = { kind: "call", callee: MrowVMFrame }
 export type MrowVMInstRet = { kind: "ret" }
 export type MrowVMInstTry = { kind: "try", success: MrowVMPC, fail: MrowVMPC }
@@ -80,7 +80,7 @@ function vm.exec(self: MrowVM): boolean
 
             continue
         elseif inst.kind == "ctx" then
-            if inst.callee(ctx) then
+            if inst.callback(ctx) then
                 pc += 1
 
                 continue

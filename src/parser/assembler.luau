@@ -30,8 +30,8 @@ function assembler.pc(self: MrowAssembly): vm.MrowVMPC
     return self.code_top + 1
 end
 
-function assembler.ctx(self: MrowAssembly, callee: (context.MrowContext) -> boolean)
-    assembler.emit(self, { kind = "ctx", callee = callee })
+function assembler.ctx(self: MrowAssembly, callback: (context.MrowContext) -> boolean)
+    assembler.emit(self, { kind = "ctx", callback = callback })
 end
 
 function assembler.call(self: MrowAssembly, callee: vm.MrowVMFrame)

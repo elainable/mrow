@@ -1,0 +1,3 @@
+[submodule "tests/vendor/chalk-luau"]
+	path = tests/vendor/chalk-luau
+	url = https://github.com/yaeju1205/chalk-luau
