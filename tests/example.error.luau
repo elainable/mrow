@@ -1,6 +1,6 @@
 const mrow = require("../src")
 
-const parser = mrow.create(mrow.string("Hello"))
+const parser = mrow.create<<string>>(mrow.string("Hello"))
 const result = parser("Hellaa")
 
 if not result.success then

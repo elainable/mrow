@@ -1,8 +1,8 @@
-name = "elain/mrow"
+name = "elainable/mrow"
 version = "0.1.0"
 description = "A parser combinator library for Luau"
 authors = [ "yaeju1205" ]
-repository = "https://github.com/elain/mrow"
+repository = "https://github.com/elainable/mrow"
 license = "MIT"
 includes = [ "src/**/*", "pesde.toml", "README.md", "LICENSE" ]
 
