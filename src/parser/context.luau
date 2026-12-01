@@ -1,5 +1,3 @@
-const common = require("./common")
-
 export type MrowContext = {
     source: string,
     source_length: number,
@@ -7,8 +5,6 @@ export type MrowContext = {
     source_iter: (string, number) -> (number?, number?),
 
     curr_byte_offset: number,
-    curr_codepoint: number?,
-    curr_codepoint_size: number,
 }
 
 const context = {}
@@ -20,73 +16,87 @@ function context.create(source: string): MrowContext?
         return
     end
 
-    const ctx: MrowContext = {
+    return {
         source = source,
         source_length = source_length,
         source_byte_length = #source,
         source_iter = utf8.codes(source),
 
         curr_byte_offset = 1,
-        curr_codepoint = nil,
-        curr_codepoint_size = 0,
     }
-
-    context.unsafe_iter_seek(ctx, 1)
-
-    return ctx
 end
 
 function context.unsafe_iter_seek(ctx: MrowContext, byte_offset: number)
     ctx.curr_byte_offset = byte_offset
+end
+
+function context.codepoint(ctx: MrowContext): number?
+    const byte_offset = ctx.curr_byte_offset
 
     if byte_offset > ctx.source_byte_length then
-        ctx.curr_codepoint = nil
-        ctx.curr_codepoint_size = 0
-        return
+        return nil
     end
 
     const _, codepoint = ctx.source_iter(ctx.source, byte_offset - 1)
 
-    if not codepoint then
-        return
-    end
-
-    ctx.curr_codepoint = codepoint
-    ctx.curr_codepoint_size = common.utf8_codepoint_size(codepoint)
+    return codepoint
 end
 
 function context.iter_next(ctx: MrowContext): (number?, number?)
-    context.unsafe_iter_seek(ctx, ctx.curr_byte_offset + ctx.curr_codepoint_size)
+    const next_byte_offset, codepoint = ctx.source_iter(ctx.source, ctx.curr_byte_offset)
 
-    if not ctx.curr_codepoint then
+    if not next_byte_offset then
+        ctx.curr_byte_offset = ctx.source_byte_length + 1
         return nil, nil
     end
 
-    return ctx.curr_byte_offset, ctx.curr_codepoint
-end
+    ctx.curr_byte_offset = next_byte_offset
 
-function context.unsafe_token(ctx: MrowContext): string
-    return string.sub(ctx.source, ctx.curr_byte_offset, ctx.curr_byte_offset + ctx.curr_codepoint_size - 1)
+    return next_byte_offset, codepoint
 end
 
 function context.peek(ctx: MrowContext): string?
-    if not ctx.curr_codepoint then
-        return
-    end
+    const source = ctx.source
+    const byte_offset = ctx.curr_byte_offset
+    const lead_byte = string.byte(source, byte_offset)
 
-    return context.unsafe_token(ctx)
+    if not lead_byte then
+        return
+    elseif lead_byte < 0x80 then
+        return string.sub(source, byte_offset, byte_offset)
+    elseif lead_byte < 0xE0 then
+        return string.sub(source, byte_offset, byte_offset + 1)
+    elseif lead_byte < 0xF0 then
+        return string.sub(source, byte_offset, byte_offset + 2)
+    else
+        return string.sub(source, byte_offset, byte_offset + 3)
+    end
 end
 
 function context.next(ctx: MrowContext): string?
-    const token = context.peek(ctx)
+    const source = ctx.source
+    const byte_offset = ctx.curr_byte_offset
+    const lead_byte = string.byte(source, byte_offset)
 
-    if not token then
+    if not lead_byte then
         return
     end
 
-    context.iter_next(ctx)
+    local next_byte_offset: number
 
-    return token
+    if lead_byte < 0x80 then
+        next_byte_offset = byte_offset + 1
+    elseif lead_byte < 0xE0 then
+        next_byte_offset = byte_offset + 2
+    elseif lead_byte < 0xF0 then
+        next_byte_offset = byte_offset + 3
+    else
+        next_byte_offset = byte_offset + 4
+    end
+
+    ctx.curr_byte_offset = next_byte_offset
+
+    return string.sub(source, byte_offset, next_byte_offset - 1)
 end
 
 function context.store(ctx: MrowContext): number
@@ -94,7 +104,7 @@ function context.store(ctx: MrowContext): number
 end
 
 function context.load(ctx: MrowContext, byte_offset: number)
-    context.unsafe_iter_seek(ctx, byte_offset)
+    ctx.curr_byte_offset = byte_offset
 end
 
 return context
